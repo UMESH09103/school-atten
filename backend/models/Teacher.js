@@ -35,6 +35,14 @@ const teacherSchema = new mongoose.Schema({
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Division',
       required: true
+    },
+    boysCount: {
+      type: Number,
+      default: 0
+    },
+    girlsCount: {
+      type: Number,
+      default: 0
     }
   }],
   status: {

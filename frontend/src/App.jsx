@@ -11,8 +11,8 @@ import Login from './pages/auth/Login';
 
 // Admin Pages
 import AdminDashboard from './pages/admin/Dashboard';
+import ClassAttendance from './pages/admin/ClassAttendance';
 import Teachers from './pages/admin/Teachers';
-import Students from './pages/admin/Students';
 import StandardsDivisions from './pages/admin/StandardsDivisions';
 import Reports from './pages/admin/Reports';
 import Settings from './pages/admin/Settings';
@@ -65,8 +65,8 @@ function App() {
               }
             >
               <Route path="dashboard" element={<AdminDashboard />} />
+              <Route path="class-attendance" element={<ClassAttendance />} />
               <Route path="teachers" element={<Teachers />} />
-              <Route path="students" element={<Students />} />
               <Route path="standards-divisions" element={<StandardsDivisions />} />
               <Route path="reports" element={<Reports />} />
               <Route path="settings" element={<Settings />} />

@@ -1,5 +1,4 @@
 const Teacher = require('../models/Teacher');
-const Student = require('../models/Student');
 const Standard = require('../models/Standard');
 const Division = require('../models/Division');
 const Attendance = require('../models/Attendance');
@@ -9,135 +8,134 @@ const Attendance = require('../models/Attendance');
 // @access  Admin
 exports.getAdminDashboard = async (req, res, next) => {
   try {
-    // Basic counts
-    const totalTeachers = await Teacher.countDocuments();
-    const totalStudents = await Student.countDocuments({ status: 'active' });
-    const totalBoys = await Student.countDocuments({ status: 'active', gender: 'male' });
-    const totalGirls = await Student.countDocuments({ status: 'active', gender: 'female' });
-    const totalStandards = await Standard.countDocuments();
-    const totalDivisions = await Division.countDocuments();
-
-    // Today's attendance
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
+    const currentMonthStart = new Date(today.getFullYear(), today.getMonth(), 1);
 
-    const todayAttendance = await Attendance.find({
-      date: { $gte: today, $lt: tomorrow }
+    // Run all independent queries in parallel
+    const [teachers, standards, totalDivisions, todayAttendance, monthlyAgg, recentAttendance] = await Promise.all([
+      Teacher.find().lean(),
+      Standard.find().sort({ name: 1 }).lean(),
+      Division.countDocuments(),
+      Attendance.find({ date: { $gte: today, $lt: tomorrow } }).lean(),
+      // Monthly attendance (last 6 months) — single aggregation
+      Attendance.aggregate([
+        {
+          $match: {
+            date: { $gte: new Date(today.getFullYear(), today.getMonth() - 5, 1) }
+          }
+        },
+        {
+          $group: {
+            _id: { year: { $year: '$date' }, month: { $month: '$date' } },
+            totalPresent: { $sum: '$totalPresent' },
+            totalAbsent: { $sum: '$totalAbsent' },
+            totalLeave: { $sum: '$totalLeave' }
+          }
+        },
+        { $sort: { '_id.year': 1, '_id.month': 1 } }
+      ]),
+      // Current month attendance for standard-wise and teacher-wise
+      Attendance.find({ date: { $gte: currentMonthStart, $lte: today } }).lean()
+    ]);
+
+    // Calculate totals from teachers
+    let totalBoys = 0, totalGirls = 0;
+    teachers.forEach(t => {
+      (t.assignedClasses || []).forEach(ac => {
+        totalBoys += parseInt(ac.boysCount) || 0;
+        totalGirls += parseInt(ac.girlsCount) || 0;
+      });
     });
 
-    let presentToday = 0;
-    let absentToday = 0;
-    let leaveToday = 0;
-    let boysPresentToday = 0;
-    let boysAbsentToday = 0;
-    let girlsPresentToday = 0;
-    let girlsAbsentToday = 0;
-
+    // Today's stats
+    let presentToday = 0, absentToday = 0, leaveToday = 0;
+    let boysPresentToday = 0, boysAbsentToday = 0, girlsPresentToday = 0, girlsAbsentToday = 0;
     todayAttendance.forEach(att => {
-      presentToday += att.totalPresent;
-      absentToday += att.totalAbsent;
-      leaveToday += att.totalLeave;
-
-      boysPresentToday += att.boysPresent || att.records.filter(r => (r.gender === 'male' || !r.gender) && r.status === 'present').length;
-      boysAbsentToday += att.boysAbsent || att.records.filter(r => (r.gender === 'male' || !r.gender) && r.status === 'absent').length;
-
-      girlsPresentToday += att.girlsPresent || att.records.filter(r => r.gender === 'female' && r.status === 'present').length;
-      girlsAbsentToday += att.girlsAbsent || att.records.filter(r => r.gender === 'female' && r.status === 'absent').length;
+      presentToday += att.totalPresent || 0;
+      absentToday += att.totalAbsent || 0;
+      leaveToday += att.totalLeave || 0;
+      boysPresentToday += att.boysPresent || 0;
+      boysAbsentToday += att.boysAbsent || 0;
+      girlsPresentToday += att.girlsPresent || 0;
+      girlsAbsentToday += att.girlsAbsent || 0;
     });
-
     const totalMarked = presentToday + absentToday + leaveToday;
-    const attendancePercentage = totalMarked > 0
-      ? Math.round((presentToday / totalMarked) * 100)
-      : 0;
+    const attendancePercentage = totalMarked > 0 ? Math.round((presentToday / totalMarked) * 100) : 0;
 
-    // Monthly attendance data (last 6 months)
+    // Monthly data from aggregation
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const monthlyData = [];
     for (let i = 5; i >= 0; i--) {
-      const monthStart = new Date(today.getFullYear(), today.getMonth() - i, 1);
-      const monthEnd = new Date(today.getFullYear(), today.getMonth() - i + 1, 0, 23, 59, 59);
-
-      const monthAttendance = await Attendance.find({
-        date: { $gte: monthStart, $lte: monthEnd }
-      });
-
-      let monthPresent = 0;
-      let monthTotal = 0;
-
-      monthAttendance.forEach(att => {
-        monthPresent += att.totalPresent;
-        monthTotal += att.totalPresent + att.totalAbsent + att.totalLeave;
-      });
-
+      const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+      const yr = d.getFullYear();
+      const mo = d.getMonth() + 1;
+      const found = monthlyAgg.find(m => m._id.year === yr && m._id.month === mo);
+      const mp = found ? found.totalPresent : 0;
+      const mt = found ? (found.totalPresent + found.totalAbsent + (found.totalLeave || 0)) : 0;
       monthlyData.push({
-        month: monthStart.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }),
-        percentage: monthTotal > 0 ? Math.round((monthPresent / monthTotal) * 100) : 0,
-        present: monthPresent,
-        total: monthTotal
+        month: `${monthNames[mo - 1]} ${yr}`,
+        percentage: mt > 0 ? Math.round((mp / mt) * 100) : 0,
+        present: mp,
+        total: mt
       });
     }
 
-    // Standard-wise attendance (for current month)
-    const currentMonthStart = new Date(today.getFullYear(), today.getMonth(), 1);
-    const standards = await Standard.find().sort({ name: 1 });
+    // Standard-wise and Teacher-wise from recentAttendance (in-memory grouping)
+    const stdMap = {};
+    const teachMap = {};
+    recentAttendance.forEach(att => {
+      const sid = att.standard.toString();
+      if (!stdMap[sid]) stdMap[sid] = { present: 0, total: 0 };
+      stdMap[sid].present += att.totalPresent || 0;
+      stdMap[sid].total += (att.totalPresent || 0) + (att.totalAbsent || 0) + (att.totalLeave || 0);
+
+      const tid = att.teacher.toString();
+      if (!teachMap[tid]) teachMap[tid] = { present: 0, total: 0 };
+      teachMap[tid].present += att.totalPresent || 0;
+      teachMap[tid].total += (att.totalPresent || 0) + (att.totalAbsent || 0) + (att.totalLeave || 0);
+    });
+
     const standardWiseData = [];
+    standards.forEach(std => {
+      const sid = std._id.toString();
+      const data = stdMap[sid];
+      const isAssigned = teachers.some(t =>
+        (t.assignedClasses || []).some(ac =>
+          (ac.standard?._id?.toString() || ac.standard?.toString()) === sid
+        )
+      );
+      if ((data && data.total > 0) || isAssigned) {
+        standardWiseData.push({
+          standard: `Std ${std.name}`,
+          percentage: data && data.total > 0 ? Math.round((data.present / data.total) * 100) : 0,
+          present: data ? data.present : 0,
+          total: data ? data.total : 0
+        });
+      }
+    });
 
-    for (const std of standards) {
-      const stdAttendance = await Attendance.find({
-        standard: std._id,
-        date: { $gte: currentMonthStart, $lte: today }
-      });
-
-      let stdPresent = 0;
-      let stdTotal = 0;
-
-      stdAttendance.forEach(att => {
-        stdPresent += att.totalPresent;
-        stdTotal += att.totalPresent + att.totalAbsent + att.totalLeave;
-      });
-
-      standardWiseData.push({
-        standard: std.name,
-        percentage: stdTotal > 0 ? Math.round((stdPresent / stdTotal) * 100) : 0
-      });
-    }
-
-    // Teacher-wise attendance (for current month)
-    const teachers = await Teacher.find({ status: 'active' });
-    const teacherWiseData = [];
-
-    for (const teacher of teachers) {
-      const tAttendance = await Attendance.find({
-        teacher: teacher._id,
-        date: { $gte: currentMonthStart, $lte: today }
-      });
-
-      let tPresent = 0;
-      let tTotal = 0;
-
-      tAttendance.forEach(att => {
-        tPresent += att.totalPresent;
-        tTotal += att.totalPresent + att.totalAbsent + att.totalLeave;
-      });
-
-      teacherWiseData.push({
-        teacher: teacher.fullName,
-        percentage: tTotal > 0 ? Math.round((tPresent / tTotal) * 100) : 0,
-        classesHandled: teacher.assignedClasses.length
-      });
-    }
+    const teacherWiseData = teachers.map(t => {
+      const data = teachMap[t._id.toString()];
+      return {
+        teacher: t.fullName,
+        percentage: data && data.total > 0 ? Math.round((data.present / data.total) * 100) : 0,
+        present: data ? data.present : 0,
+        total: data ? data.total : 0
+      };
+    });
 
     res.json({
       success: true,
       data: {
-        totalTeachers,
-        totalStudents,
+        totalTeachers: teachers.length,
+        totalStudents: totalBoys + totalGirls,
         totalBoys,
         totalGirls,
-        totalStandards,
+        totalStandards: standards.length,
         totalDivisions,
-        attendancePercentage,
         presentToday,
         absentToday,
         leaveToday,
@@ -145,6 +143,7 @@ exports.getAdminDashboard = async (req, res, next) => {
         boysAbsentToday,
         girlsPresentToday,
         girlsAbsentToday,
+        attendancePercentage,
         monthlyData,
         standardWiseData,
         teacherWiseData
@@ -160,57 +159,48 @@ exports.getAdminDashboard = async (req, res, next) => {
 // @access  Teacher
 exports.getTeacherDashboard = async (req, res, next) => {
   try {
-    const teacher = await Teacher.findById(req.user._id)
-      .populate('assignedClasses.standard assignedClasses.division');
-
-    if (!teacher) {
-      return res.status(404).json({ success: false, message: 'Teacher not found' });
-    }
-
     const today = new Date();
     today.setHours(0, 0, 0, 0);
     const tomorrow = new Date(today);
     tomorrow.setDate(tomorrow.getDate() + 1);
 
-    // Get total students across assigned classes
-    let totalStudents = 0;
-    let totalBoys = 0;
-    let totalGirls = 0;
+    // Run both queries in parallel
+    const [teacher, teacherTodayAtt] = await Promise.all([
+      Teacher.findById(req.user._id)
+        .populate('assignedClasses.standard assignedClasses.division')
+        .lean(),
+      Attendance.find({
+        teacher: req.user._id,
+        date: { $gte: today, $lt: tomorrow }
+      }).lean()
+    ]);
+
+    if (!teacher) {
+      return res.status(404).json({ success: false, message: 'Teacher not found' });
+    }
+
+    // Build a lookup map from today's attendance
+    const attMap = {};
+    teacherTodayAtt.forEach(att => {
+      const key = `${att.standard.toString()}_${att.division.toString()}`;
+      attMap[key] = att;
+    });
+
+    let totalStudents = 0, totalBoys = 0, totalGirls = 0;
+    let attendancePending = 0, attendanceCompleted = 0;
     const classDetails = [];
-    let attendancePending = 0;
-    let attendanceCompleted = 0;
 
     for (const cls of teacher.assignedClasses) {
-      const studentCount = await Student.countDocuments({
-        standard: cls.standard._id,
-        division: cls.division._id,
-        status: 'active'
-      });
-      const boysCount = await Student.countDocuments({
-        standard: cls.standard._id,
-        division: cls.division._id,
-        status: 'active',
-        gender: 'male'
-      });
-      const girlsCount = await Student.countDocuments({
-        standard: cls.standard._id,
-        division: cls.division._id,
-        status: 'active',
-        gender: 'female'
-      });
+      if (!cls.standard || !cls.division) continue;
 
-      totalStudents += studentCount;
-      totalBoys += boysCount;
-      totalGirls += girlsCount;
+      const bCount = parseInt(cls.boysCount) || 0;
+      const gCount = parseInt(cls.girlsCount) || 0;
+      totalStudents += bCount + gCount;
+      totalBoys += bCount;
+      totalGirls += gCount;
 
-      // Check if attendance is done for today
-      const todayAtt = await Attendance.findOne({
-        date: { $gte: today, $lt: tomorrow },
-        standard: cls.standard._id,
-        division: cls.division._id,
-        teacher: req.user._id
-      });
-
+      const key = `${cls.standard._id.toString()}_${cls.division._id.toString()}`;
+      const todayAtt = attMap[key] || null;
       const isDone = !!todayAtt;
       if (isDone) attendanceCompleted++;
       else attendancePending++;
@@ -218,61 +208,47 @@ exports.getTeacherDashboard = async (req, res, next) => {
       classDetails.push({
         standard: cls.standard,
         division: cls.division,
-        studentCount,
-        boysCount,
-        girlsCount,
-        attendanceDone: isDone
+        studentCount: bCount + gCount,
+        boysCount: bCount,
+        girlsCount: gCount,
+        attendanceDone: isDone,
+        attendance: todayAtt
       });
     }
 
-    // Today's attendance stats
-    const todayAttendance = await Attendance.find({
-      date: { $gte: today, $lt: tomorrow },
-      teacher: req.user._id
+    // Today's stats from already-fetched data
+    let boysPresentToday = 0, boysAbsentToday = 0;
+    let girlsPresentToday = 0, girlsAbsentToday = 0;
+    let presentToday = 0, absentToday = 0;
+
+    teacherTodayAtt.forEach(att => {
+      boysPresentToday += att.boysPresent || 0;
+      boysAbsentToday += att.boysAbsent || 0;
+      girlsPresentToday += att.girlsPresent || 0;
+      girlsAbsentToday += att.girlsAbsent || 0;
+      presentToday += att.totalPresent || 0;
+      absentToday += att.totalAbsent || 0;
     });
 
-    let presentToday = 0;
-    let absentToday = 0;
-    let boysPresentToday = 0;
-    let boysAbsentToday = 0;
-    let girlsPresentToday = 0;
-    let girlsAbsentToday = 0;
-    let totalMarked = 0;
-
-    todayAttendance.forEach(att => {
-      presentToday += att.totalPresent;
-      absentToday += att.totalAbsent;
-      totalMarked += att.totalPresent + att.totalAbsent + att.totalLeave;
-
-      boysPresentToday += att.boysPresent || att.records.filter(r => (r.gender === 'male' || !r.gender) && r.status === 'present').length;
-      boysAbsentToday += att.boysAbsent || att.records.filter(r => (r.gender === 'male' || !r.gender) && r.status === 'absent').length;
-
-      girlsPresentToday += att.girlsPresent || att.records.filter(r => r.gender === 'female' && r.status === 'present').length;
-      girlsAbsentToday += att.girlsAbsent || att.records.filter(r => r.gender === 'female' && r.status === 'absent').length;
-    });
-
-    const attendancePercentage = totalMarked > 0
-      ? Math.round((presentToday / totalMarked) * 100)
-      : 0;
+    const totalMarked = presentToday + absentToday;
+    const attendancePercentage = totalMarked > 0 ? Math.round((presentToday / totalMarked) * 100) : 0;
 
     res.json({
       success: true,
       data: {
-        assignedClasses: classDetails,
         totalStudents,
         totalBoys,
         totalGirls,
         attendancePending,
         attendanceCompleted,
-        totalClasses: teacher.assignedClasses.length,
         attendancePercentage,
-        presentToday,
-        absentToday,
         boysPresentToday,
         boysAbsentToday,
         girlsPresentToday,
         girlsAbsentToday,
-        totalMarkedToday: totalMarked
+        presentToday,
+        absentToday,
+        assignedClasses: classDetails
       }
     });
   } catch (error) {

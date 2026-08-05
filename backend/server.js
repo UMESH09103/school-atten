@@ -25,7 +25,6 @@ if (process.env.NODE_ENV === 'development') {
 // Mount routes
 app.use('/api/auth', require('./routes/auth'));
 app.use('/api/teachers', require('./routes/teachers'));
-app.use('/api/students', require('./routes/students'));
 app.use('/api/standards', require('./routes/standards'));
 app.use('/api/divisions', require('./routes/divisions'));
 app.use('/api/attendance', require('./routes/attendance'));
@@ -43,8 +42,20 @@ app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
 
-app.listen(PORT, () => {
-  console.log(`Server running in ${process.env.NODE_ENV} mode on port ${PORT}`);
+const server = app.listen(PORT, () => {
+  console.log(`✅ Server running in ${process.env.NODE_ENV || 'development'} mode on port ${PORT}`);
+});
+
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.log(`⚠️ Port ${PORT} is currently occupied. Attempting to start on port ${Number(PORT) + 1}...`);
+    const fallbackPort = Number(PORT) + 1;
+    app.listen(fallbackPort, () => {
+      console.log(`✅ Server running on fallback port ${fallbackPort}`);
+    });
+  } else {
+    console.error('Server error:', err);
+  }
 });
 
 module.exports = app;

@@ -6,9 +6,11 @@ import DataTable from '../../components/DataTable';
 import StatsCard from '../../components/StatsCard';
 import api from '../../services/api';
 import toast from 'react-hot-toast';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 const Reports = () => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [reports, setReports] = useState([]);
   const [loading, setLoading] = useState(false);
   const [standards, setStandards] = useState([]);
@@ -78,19 +80,143 @@ const Reports = () => {
     }
   };
 
-  const handleExportPDF = async () => {
+  const overallPercentage = summary.attendancePercentage !== undefined
+    ? summary.attendancePercentage
+    : (summary.percentage !== undefined ? summary.percentage : 0);
+
+  const handleExportPDF = () => {
     try {
-      const res = await api.get('/reports/export/pdf', { params: filters, responseType: 'blob' });
-      const url = window.URL.createObjectURL(new Blob([res.data]));
-      const link = document.createElement('a');
-      link.href = url;
-      link.setAttribute('download', `attendance_report_${filters.startDate}_to_${filters.endDate}.pdf`);
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      toast.success(t('common.success', 'PDF exported successfully'));
+      if (reports.length === 0) {
+        toast.error(t('common.error', 'No report data to export'));
+        return;
+      }
+
+      const doc = new jsPDF('p', 'mm', 'a4');
+      const pageWidth = doc.internal.pageSize.width;
+
+      // Header Banner
+      doc.setFillColor(30, 41, 59); // Dark slate header
+      doc.rect(0, 0, pageWidth, 36, 'F');
+
+      doc.setTextColor(255, 255, 255);
+      doc.setFontSize(13);
+      doc.setFont('helvetica', 'bold');
+      doc.text('Secondary & Higher Sec. Vidyamandir, Rajapur', pageWidth / 2, 11, { align: 'center' });
+
+      doc.setFontSize(9);
+      doc.setFont('helvetica', 'normal');
+      doc.text('Tal. Yeola, Dist. Nashik | Official Student Attendance Report', pageWidth / 2, 18, { align: 'center' });
+      doc.text(`Report Period: ${filters.startDate} to ${filters.endDate} | Generated: ${new Date().toLocaleDateString()}`, pageWidth / 2, 25, { align: 'center' });
+
+      // Title Sub-banner
+      doc.setFillColor(79, 70, 229); // Indigo line
+      doc.rect(0, 34, pageWidth, 2, 'F');
+
+      // Summary KPI Box
+      doc.setFillColor(241, 245, 249);
+      doc.roundedRect(14, 42, 42, 22, 3, 3, 'F');
+      doc.setFontSize(8);
+      doc.setFont('helvetica', 'bold');
+      doc.setTextColor(100, 116, 139);
+      doc.text('TOTAL PRESENT', 35, 48, { align: 'center' });
+      doc.setFontSize(14);
+      doc.setTextColor(16, 185, 129); // Green
+      doc.text(String(summary.totalPresent || 0), 35, 58, { align: 'center' });
+
+      doc.setFillColor(241, 245, 249);
+      doc.roundedRect(61, 42, 42, 22, 3, 3, 'F');
+      doc.setFontSize(8);
+      doc.setTextColor(100, 116, 139);
+      doc.text('TOTAL ABSENT', 82, 48, { align: 'center' });
+      doc.setFontSize(14);
+      doc.setTextColor(239, 68, 68); // Red
+      doc.text(String(summary.totalAbsent || 0), 82, 58, { align: 'center' });
+
+      doc.setFillColor(241, 245, 249);
+      doc.roundedRect(108, 42, 42, 22, 3, 3, 'F');
+      doc.setFontSize(8);
+      doc.setTextColor(100, 116, 139);
+      doc.text('TOTAL LEAVE', 129, 48, { align: 'center' });
+      doc.setFontSize(14);
+      doc.setTextColor(245, 158, 11); // Amber
+      doc.text(String(summary.totalLeave || 0), 129, 58, { align: 'center' });
+
+      doc.setFillColor(79, 70, 229); // Indigo card
+      doc.roundedRect(155, 42, 41, 22, 3, 3, 'F');
+      doc.setFontSize(8);
+      doc.setTextColor(224, 231, 255);
+      doc.text('ATTENDANCE %', 175, 48, { align: 'center' });
+      doc.setFontSize(14);
+      doc.setTextColor(255, 255, 255);
+      doc.text(`${overallPercentage}%`, 175, 58, { align: 'center' });
+
+      // Detailed Attendance Records Table
+      const tableRows = reports.map((row, index) => {
+        const totalStudents = (row.totalPresent || 0) + (row.totalAbsent || 0) + (row.totalLeave || 0);
+        const pct = totalStudents > 0 ? ((row.totalPresent / totalStudents) * 100).toFixed(1) + '%' : '0%';
+        const bPres = row.boysPresent !== undefined ? row.boysPresent : '—';
+        const gPres = row.girlsPresent !== undefined ? row.girlsPresent : '—';
+
+        return [
+          index + 1,
+          new Date(row.date).toLocaleDateString(),
+          `Std ${row.standard?.name || ''}-${row.division?.name || ''}`,
+          row.teacher?.fullName || 'N/A',
+          bPres,
+          gPres,
+          row.totalPresent || 0,
+          row.totalAbsent || 0,
+          pct
+        ];
+      });
+
+      autoTable(doc, {
+        startY: 70,
+        head: [['#', 'Date', 'Class', 'Teacher Name', 'Boys Pres.', 'Girls Pres.', 'Total Pres.', 'Total Abs.', 'Attendance %']],
+        body: tableRows,
+        theme: 'grid',
+        headStyles: {
+          fillColor: [79, 70, 229],
+          textColor: [255, 255, 255],
+          fontStyle: 'bold',
+          halign: 'center',
+          fontSize: 8.5
+        },
+        columnStyles: {
+          0: { halign: 'center', cellWidth: 10 },
+          1: { halign: 'center', cellWidth: 22 },
+          2: { halign: 'center', cellWidth: 22 },
+          3: { cellWidth: 38 },
+          4: { halign: 'center', cellWidth: 20 },
+          5: { halign: 'center', cellWidth: 20 },
+          6: { halign: 'center', cellWidth: 20 },
+          7: { halign: 'center', cellWidth: 20 },
+          8: { halign: 'center', fontStyle: 'bold', cellWidth: 20 }
+        },
+        styles: { fontSize: 8, cellPadding: 2.5, overflow: 'linebreak' },
+        alternateRowStyles: { fillColor: [248, 250, 252] }
+      });
+
+      // Official Signatures & Seal Section
+      const finalY = doc.lastAutoTable ? Math.min(doc.lastAutoTable.finalY + 25, 260) : 230;
+      doc.setFontSize(8.5);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(71, 85, 105);
+
+      doc.text('_______________________', 20, finalY);
+      doc.text('Class Teacher Signature', 20, finalY + 5);
+
+      doc.text('_______________________', 90, finalY);
+      doc.text('Office Seal / Stamp', 93, finalY + 5);
+
+      doc.text('_______________________', 150, finalY);
+      doc.text('Principal Signature', 153, finalY + 5);
+
+      doc.save(`attendance_report_${filters.startDate}_to_${filters.endDate}.pdf`);
+      toast.success(t('common.success', 'PDF report downloaded successfully'));
     } catch (error) {
-      toast.error(t('common.error', 'PDF export failed'));
+      console.error('PDF export error:', error);
+      toast.error(t('common.error', 'Failed to generate PDF report'));
     }
   };
 
@@ -107,7 +233,7 @@ const Reports = () => {
         const totalStudents = (row.totalPresent || 0) + (row.totalAbsent || 0) + (row.totalLeave || 0);
         const pctNum = totalStudents > 0 ? ((row.totalPresent / totalStudents) * 100) : 0;
         const pctFormatted = pctNum.toFixed(1);
-        
+
         return (
           <span className={`font-mono font-bold px-2.5 py-1 rounded-full text-xs inline-block ${
             pctNum >= 75
@@ -122,10 +248,6 @@ const Reports = () => {
       }
     }
   ];
-
-  const overallPercentage = summary.attendancePercentage !== undefined
-    ? summary.attendancePercentage
-    : (summary.percentage !== undefined ? summary.percentage : 0);
 
   return (
     <div className="space-y-6">
@@ -147,57 +269,100 @@ const Reports = () => {
       </motion.div>
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-        <StatsCard title={t('reports.totalPresent', 'Total Present')} value={summary.totalPresent || 0} color="emerald" />
-        <StatsCard title={t('reports.totalAbsent', 'Total Absent')} value={summary.totalAbsent || 0} color="rose" />
-        <StatsCard title={t('reports.totalLeave', 'Total Leave')} value={summary.totalLeave || 0} color="amber" />
-        <StatsCard title={t('reports.attendancePct', 'Attendance %')} value={`${overallPercentage}%`} icon={HiOutlineChartBar} color="indigo" />
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatsCard
+          title={t('reports.totalPresent', 'Total Present')}
+          value={summary.totalPresent || 0}
+          icon={HiOutlineChartBar}
+          color="emerald"
+        />
+        <StatsCard
+          title={t('reports.totalAbsent', 'Total Absent')}
+          value={summary.totalAbsent || 0}
+          icon={HiOutlineChartBar}
+          color="rose"
+        />
+        <StatsCard
+          title={t('reports.totalLeave', 'Total Leave')}
+          value={summary.totalLeave || 0}
+          icon={HiOutlineChartBar}
+          color="amber"
+        />
+        <StatsCard
+          title={t('reports.attendancePct', 'Attendance %')}
+          value={`${overallPercentage}%`}
+          icon={HiOutlineChartBar}
+          color="indigo"
+        />
       </div>
 
-      {/* Filter Card */}
+      {/* Filters */}
       <div className="bg-white dark:bg-slate-800/50 rounded-2xl border border-slate-200/60 dark:border-slate-700/40 p-5 backdrop-blur-xl space-y-4">
-        <div className="flex items-center gap-2 text-sm font-semibold text-slate-700 dark:text-slate-300 border-b border-slate-200/60 dark:border-slate-700/40 pb-3">
+        <div className="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300 uppercase tracking-wider border-b border-slate-200/60 dark:border-slate-700/40 pb-2">
           <HiOutlineFunnel className="w-4 h-4 text-indigo-500" />
-          <span>{t('reports.filters', 'Filters')}</span>
+          <span>{t('common.filters', 'Filters')}</span>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
           <div>
-            <label className="block text-xs text-slate-500 mb-1">{t('history.date', 'Start Date')}</label>
-            <input type="date" value={filters.startDate} onChange={(e) => setFilters({ ...filters, startDate: e.target.value })} className="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">{t('history.startDate', 'Date')}</label>
+            <input
+              type="date"
+              value={filters.startDate}
+              onChange={(e) => setFilters({ ...filters, startDate: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+            />
           </div>
           <div>
-            <label className="block text-xs text-slate-500 mb-1">{t('history.date', 'End Date')}</label>
-            <input type="date" value={filters.endDate} onChange={(e) => setFilters({ ...filters, endDate: e.target.value })} className="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">{t('history.endDate', 'Date')}</label>
+            <input
+              type="date"
+              value={filters.endDate}
+              onChange={(e) => setFilters({ ...filters, endDate: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+            />
           </div>
           <div>
-            <label className="block text-xs text-slate-500 mb-1">{t('teachers.standard', 'Standard')}</label>
-            <select value={filters.standard} onChange={(e) => setFilters({ ...filters, standard: e.target.value })} className="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">{t('standards.title', 'Standard')}</label>
+            <select
+              value={filters.standard}
+              onChange={(e) => setFilters({ ...filters, standard: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+            >
               <option value="">{t('reports.allStandards', 'All Standards')}</option>
               {standards.map(s => <option key={s._id} value={s._id}>Std {s.name}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-xs text-slate-500 mb-1">{t('teachers.division', 'Division')}</label>
-            <select value={filters.division} onChange={(e) => setFilters({ ...filters, division: e.target.value })} className="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">{t('divisions.title', 'Division')}</label>
+            <select
+              value={filters.division}
+              onChange={(e) => setFilters({ ...filters, division: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+            >
               <option value="">{t('reports.allDivisions', 'All Divisions')}</option>
               {divisions.map(d => <option key={d._id} value={d._id}>{d.name}</option>)}
             </select>
           </div>
           <div>
-            <label className="block text-xs text-slate-500 mb-1">{t('teachers.fullName', 'Teacher')}</label>
-            <select value={filters.teacher} onChange={(e) => setFilters({ ...filters, teacher: e.target.value })} className="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+            <label className="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">{t('teachers.title', 'Full Name')}</label>
+            <select
+              value={filters.teacher}
+              onChange={(e) => setFilters({ ...filters, teacher: e.target.value })}
+              className="w-full px-3 py-2 rounded-xl text-sm bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
+            >
               <option value="">{t('reports.allTeachers', 'All Teachers')}</option>
-              {teachers.map(tItem => <option key={tItem._id} value={tItem._id}>{tItem.fullName}</option>)}
+              {teachers.map(t => <option key={t._id} value={t._id}>{t.fullName}</option>)}
             </select>
           </div>
         </div>
       </div>
 
+      {/* Reports Table */}
       <DataTable
         columns={columns}
         data={reports}
         loading={loading}
-        emptyMessage={t('reports.noReports', 'No reports found for the selected filters')}
+        emptyMessage={t('reports.noData', 'No attendance reports found for the selected criteria')}
       />
     </div>
   );

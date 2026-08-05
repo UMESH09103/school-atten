@@ -1,12 +1,15 @@
 const mongoose = require('mongoose');
 const dotenv = require('dotenv');
 const path = require('path');
+const dns = require('dns');
+
+try {
+  dns.setServers(['8.8.8.8', '1.1.1.1']);
+} catch (e) {}
 
 dotenv.config({ path: path.join(__dirname, '..', '.env') });
 
 const Admin = require('../models/Admin');
-const Teacher = require('../models/Teacher');
-const Student = require('../models/Student');
 const Standard = require('../models/Standard');
 const Division = require('../models/Division');
 const Settings = require('../models/Settings');
@@ -14,17 +17,19 @@ const Settings = require('../models/Settings');
 const seedDatabase = async () => {
   try {
     await mongoose.connect(process.env.MONGODB_URI);
-    console.log('MongoDB Connected for seeding...');
+    console.log('MongoDB Atlas Connected for initialization...');
 
     // Seed Admin
-    const existingAdmin = await Admin.findOne({ email: 'admin@school.com' });
+    let existingAdmin = await Admin.findOne({ email: 'admin@school.com' });
     if (!existingAdmin) {
       await Admin.create({
         name: 'Admin',
         email: 'admin@school.com',
         password: 'admin123'
       });
-      console.log('✅ Default admin created (admin@school.com / admin123)');
+      console.log('✅ Admin initialized (admin@school.com / admin123)');
+    } else {
+      console.log('✅ Admin exists (admin@school.com)');
     }
 
     // Seed Standards (1-10)
@@ -37,7 +42,7 @@ const seedDatabase = async () => {
       }
       stdMap[name] = std._id;
     }
-    console.log('✅ Standards seeded (1-10)');
+    console.log('✅ Standards initialized (1-10)');
 
     // Seed Divisions (A-D)
     const divMap = {};
@@ -49,83 +54,7 @@ const seedDatabase = async () => {
       }
       divMap[name] = div._id;
     }
-    console.log('✅ Divisions seeded (A-D)');
-
-    // Seed Sample Teacher (Umesh Jadhav & Rahul)
-    let teacherUmesh = await Teacher.findOne({ email: 'umesh@school.com' });
-    if (!teacherUmesh) {
-      teacherUmesh = await Teacher.create({
-        fullName: 'Umesh Jadhav',
-        email: 'umesh@school.com',
-        mobile: '9876543210',
-        password: 'teacher123',
-        status: 'active',
-        assignedClasses: [
-          { standard: stdMap['5'], division: divMap['A'] },
-          { standard: stdMap['5'], division: divMap['B'] },
-          { standard: stdMap['6'], division: divMap['A'] }
-        ]
-      });
-      console.log('✅ Sample Teacher created (umesh@school.com / teacher123)');
-    }
-
-    // Seed Sample Students for Standard 5-A, 5-B, and 6-A
-    const sampleClasses = [
-      { stdName: '5', divName: 'A' },
-      { stdName: '5', divName: 'B' },
-      { stdName: '6', divName: 'A' }
-    ];
-
-    const studentNamesBoys = [
-      'Aarav Sharma', 'Vivaan Patel', 'Aditya Verma', 'Vihaan Singh', 'Arjun Kumar',
-      'Sai Deshmukh', 'Reyansh Gupta', 'Muhammad Ali', 'Ishaan Joshi', 'Shaurya Kulkarni'
-    ];
-
-    const studentNamesGirls = [
-      'Ananya Sen', 'Aadhya Patil', 'Diya Nair', 'Pari Mehta', 'Anvi Rao',
-      'Myra Agarwal', 'Riya Shinde', 'Isha More', 'Aarohi Gawande', 'Kavya Pawar'
-    ];
-
-    for (const cls of sampleClasses) {
-      const stdId = stdMap[cls.stdName];
-      const divId = divMap[cls.divName];
-
-      let rollCount = 1;
-      // Seed 10 Boys
-      for (const bName of studentNamesBoys) {
-        const rollNum = `${rollCount.toString().padStart(2, '0')}`;
-        const existing = await Student.findOne({ rollNumber: rollNum, standard: stdId, division: divId });
-        if (!existing) {
-          await Student.create({
-            rollNumber: rollNum,
-            name: bName,
-            gender: 'male',
-            standard: stdId,
-            division: divId,
-            status: 'active'
-          });
-        }
-        rollCount++;
-      }
-
-      // Seed 10 Girls
-      for (const gName of studentNamesGirls) {
-        const rollNum = `${rollCount.toString().padStart(2, '0')}`;
-        const existing = await Student.findOne({ rollNumber: rollNum, standard: stdId, division: divId });
-        if (!existing) {
-          await Student.create({
-            rollNumber: rollNum,
-            name: gName,
-            gender: 'female',
-            standard: stdId,
-            division: divId,
-            status: 'active'
-          });
-        }
-        rollCount++;
-      }
-    }
-    console.log('✅ Sample Students seeded for Std 5-A, 5-B, 6-A (20 students each: 10 Boys, 10 Girls)');
+    console.log('✅ Divisions initialized (A-D)');
 
     // Seed Settings
     let existingSettings = await Settings.findOne();
@@ -135,17 +64,16 @@ const seedDatabase = async () => {
         schoolLogo: '/school-logo.png',
         academicYear: '2026-2027'
       });
-      console.log('✅ Default settings created');
+      console.log('✅ Default school settings created');
     } else {
       existingSettings.schoolName = 'माध्यमिक व उच्च माध्यमिक विद्यामंदिर, राजापूर ता. येवला, जि. नाशिक';
       existingSettings.schoolLogo = '/school-logo.png';
       await existingSettings.save();
-      console.log('✅ Updated settings with school name and logo');
+      console.log('✅ School settings verified with official school name and logo');
     }
 
-    console.log('\n🎉 Database seeding completed!');
-    console.log('📧 Admin Login: admin@school.com / admin123');
-    console.log('📧 Teacher Login: umesh@school.com / teacher123');
+    console.log('\n🎉 Clean initialization completed! Zero sample teachers or students.');
+    console.log('📧 Admin Credentials: admin@school.com / admin123');
 
     process.exit(0);
   } catch (error) {

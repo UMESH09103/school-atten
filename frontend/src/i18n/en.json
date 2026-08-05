@@ -12,6 +12,7 @@
   },
   "sidebar": {
     "dashboard": "Dashboard",
+    "classAttendance": "Class Attendance",
     "teachers": "Teachers",
     "students": "Students",
     "standardsDivisions": "Standards & Divisions",

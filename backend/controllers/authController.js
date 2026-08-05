@@ -23,20 +23,23 @@ exports.login = async (req, res, next) => {
       });
     }
 
+    const cleanEmail = String(email).trim().toLowerCase();
+    const cleanPassword = String(password).trim();
+
     // Check in admins first
-    let user = await Admin.findOne({ email }).select('+password');
+    let user = await Admin.findOne({ email: cleanEmail }).select('+password');
     let role = 'admin';
 
     // If not admin, check teachers
     if (!user) {
-      user = await Teacher.findOne({ email }).select('+password');
+      user = await Teacher.findOne({ email: cleanEmail }).select('+password');
       role = 'teacher';
     }
 
     if (!user) {
       return res.status(401).json({
         success: false,
-        message: 'Invalid credentials'
+        message: 'Invalid email or password'
       });
     }
 
@@ -49,11 +52,11 @@ exports.login = async (req, res, next) => {
     }
 
     // Check password
-    const isMatch = await user.matchPassword(password);
+    const isMatch = await user.matchPassword(cleanPassword);
     if (!isMatch) {
       return res.status(401).json({
         success: false,
-        message: 'Invalid credentials'
+        message: 'Invalid email or password'
       });
     }
 
@@ -87,6 +90,10 @@ exports.getMe = async (req, res, next) => {
         .populate('assignedClasses.standard assignedClasses.division');
     }
 
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
     res.json({
       success: true,
       user: {
@@ -109,6 +116,10 @@ exports.changePassword = async (req, res, next) => {
   try {
     const { currentPassword, newPassword } = req.body;
 
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ success: false, message: 'Please provide current and new password' });
+    }
+
     let user;
     if (req.user.role === 'admin') {
       user = await Admin.findById(req.user._id).select('+password');
@@ -116,7 +127,7 @@ exports.changePassword = async (req, res, next) => {
       user = await Teacher.findById(req.user._id).select('+password');
     }
 
-    const isMatch = await user.matchPassword(currentPassword);
+    const isMatch = await user.matchPassword(String(currentPassword).trim());
     if (!isMatch) {
       return res.status(400).json({
         success: false,
@@ -124,7 +135,7 @@ exports.changePassword = async (req, res, next) => {
       });
     }
 
-    user.password = newPassword;
+    user.password = String(newPassword).trim();
     await user.save();
 
     res.json({

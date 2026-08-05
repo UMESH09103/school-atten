@@ -1,71 +1,4 @@
 const Teacher = require('../models/Teacher');
-const Student = require('../models/Student');
-
-// Helper to ensure requested number of boys and girls exist for an assigned class
-const ensureClassStudents = async (standardId, divisionId, boysCount = 0, girlsCount = 0) => {
-  if (!standardId || !divisionId) return;
-
-  const targetBoys = parseInt(boysCount) || 0;
-  const targetGirls = parseInt(girlsCount) || 0;
-
-  if (targetBoys <= 0 && targetGirls <= 0) return;
-
-  const existingStudents = await Student.find({ standard: standardId, division: divisionId });
-  const existingBoys = existingStudents.filter(s => s.gender === 'male' || !s.gender);
-  const existingGirls = existingStudents.filter(s => s.gender === 'female');
-
-  let currentRollMax = 0;
-  existingStudents.forEach(s => {
-    const rNum = parseInt(s.rollNumber);
-    if (!isNaN(rNum) && rNum > currentRollMax) {
-      currentRollMax = rNum;
-    }
-  });
-
-  const sampleBoysNames = [
-    'Aarav Sharma', 'Vivaan Patel', 'Aditya Verma', 'Vihaan Singh', 'Arjun Kumar',
-    'Sai Deshmukh', 'Reyansh Gupta', 'Muhammad Ali', 'Ishaan Joshi', 'Shaurya Kulkarni',
-    'Kabir Mehta', 'Rudra Joshi', 'Anay Pandey', 'Dhruv Shah', 'Devansh Malhotra'
-  ];
-
-  const sampleGirlsNames = [
-    'Ananya Sen', 'Aadhya Patil', 'Diya Nair', 'Pari Mehta', 'Anvi Rao',
-    'Myra Agarwal', 'Riya Shinde', 'Isha More', 'Aarohi Gawande', 'Kavya Pawar',
-    'Saanvi Deshmukh', 'Avani Kulkarni', 'Neha Gupta', 'Pooja Bhatia', 'Tanvi Mahajan'
-  ];
-
-  // Add missing boys if targetBoys is higher than existing
-  const neededBoys = targetBoys - existingBoys.length;
-  for (let i = 0; i < neededBoys; i++) {
-    currentRollMax++;
-    const nameIndex = (existingBoys.length + i) % sampleBoysNames.length;
-    const name = sampleBoysNames[nameIndex];
-    await Student.create({
-      rollNumber: currentRollMax.toString().padStart(2, '0'),
-      name,
-      gender: 'male',
-      standard: standardId,
-      division: divisionId,
-      status: 'active'
-    });
-  }
-
-  // Add missing girls if targetGirls is higher than existing
-  const neededGirls = targetGirls - existingGirls.length;
-  for (let i = 0; i < neededGirls; i++) {
-    currentRollMax++;
-    const nameIndex = (existingGirls.length + i) % sampleGirlsNames.length;
-    const name = sampleGirlsNames[nameIndex];
-    await Student.create({
-      rollNumber: currentRollMax.toString().padStart(2, '0'),
-      name,
-      gender: 'female',
-      standard: standardId,
-      division: divisionId,
-      status: 'active'
-    });
-  }
-};
 
 // @desc    Get all teachers
 // @route   GET /api/teachers
@@ -122,21 +55,33 @@ exports.getTeacher = async (req, res, next) => {
   }
 };
 
+// Helper to normalize assigned classes data
+const normalizeAssignedClasses = (assignedClasses) => {
+  if (!assignedClasses || !Array.isArray(assignedClasses)) return [];
+  return assignedClasses
+    .filter(cls => cls && (cls.standard?._id || cls.standard) && (cls.division?._id || cls.division))
+    .map(cls => ({
+      standard: cls.standard?._id || cls.standard,
+      division: cls.division?._id || cls.division,
+      boysCount: parseInt(cls.boysCount) || 0,
+      girlsCount: parseInt(cls.girlsCount) || 0
+    }));
+};
+
 // @desc    Create teacher
 // @route   POST /api/teachers
 // @access  Admin
 exports.createTeacher = async (req, res, next) => {
   try {
-    const teacher = await Teacher.create(req.body);
-
-    // Process assigned classes and ensure students exist
-    if (req.body.assignedClasses && Array.isArray(req.body.assignedClasses)) {
-      for (const cls of req.body.assignedClasses) {
-        if (cls.standard && cls.division) {
-          await ensureClassStudents(cls.standard, cls.division, cls.boysCount || 10, cls.girlsCount || 10);
-        }
-      }
+    const teacherData = { ...req.body };
+    if (teacherData.email) teacherData.email = teacherData.email.trim().toLowerCase();
+    if (teacherData.fullName) teacherData.fullName = teacherData.fullName.trim();
+    if (teacherData.password) teacherData.password = teacherData.password.trim();
+    if (teacherData.assignedClasses) {
+      teacherData.assignedClasses = normalizeAssignedClasses(teacherData.assignedClasses);
     }
+
+    const teacher = await Teacher.create(teacherData);
 
     const populated = await Teacher.findById(teacher._id)
       .populate('assignedClasses.standard assignedClasses.division');
@@ -161,33 +106,49 @@ exports.updateTeacher = async (req, res, next) => {
       });
     }
 
-    // Process assigned classes and ensure students exist
-    if (req.body.assignedClasses && Array.isArray(req.body.assignedClasses)) {
-      for (const cls of req.body.assignedClasses) {
-        if (cls.standard && cls.division) {
-          await ensureClassStudents(cls.standard, cls.division, cls.boysCount || 0, cls.girlsCount || 0);
-        }
-      }
+    const updateData = { ...req.body };
+    if (updateData.assignedClasses) {
+      updateData.assignedClasses = normalizeAssignedClasses(updateData.assignedClasses);
     }
 
-    if (req.body.password) {
-      teacher.fullName = req.body.fullName || teacher.fullName;
-      teacher.email = req.body.email || teacher.email;
-      teacher.mobile = req.body.mobile || teacher.mobile;
-      teacher.password = req.body.password;
-      teacher.status = req.body.status || teacher.status;
-      if (req.body.assignedClasses) {
-        teacher.assignedClasses = req.body.assignedClasses;
-      }
-      await teacher.save();
-    } else {
-      const updateData = { ...req.body };
-      delete updateData.password;
-      teacher = await Teacher.findByIdAndUpdate(req.params.id, updateData, {
-        new: true,
-        runValidators: true
+    if (updateData.fullName) teacher.fullName = updateData.fullName.trim();
+    if (updateData.email) teacher.email = updateData.email.trim().toLowerCase();
+    if (updateData.mobile) teacher.mobile = updateData.mobile.trim();
+    if (updateData.status) teacher.status = updateData.status;
+    if (updateData.assignedClasses) teacher.assignedClasses = updateData.assignedClasses;
+
+    // Only update password if non-empty string provided
+    if (updateData.password && updateData.password.trim().length >= 6) {
+      teacher.password = updateData.password.trim();
+    }
+
+    await teacher.save();
+
+    const populated = await Teacher.findById(teacher._id)
+      .populate('assignedClasses.standard assignedClasses.division');
+
+    res.json({ success: true, data: populated });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Toggle teacher status (active / inactive)
+// @route   PUT /api/teachers/:id/toggle-status
+// @access  Admin
+exports.toggleStatus = async (req, res, next) => {
+  try {
+    const teacher = await Teacher.findById(req.params.id);
+
+    if (!teacher) {
+      return res.status(404).json({
+        success: false,
+        message: 'Teacher not found'
       });
     }
+
+    teacher.status = teacher.status === 'active' ? 'inactive' : 'active';
+    await teacher.save();
 
     const populated = await Teacher.findById(teacher._id)
       .populate('assignedClasses.standard assignedClasses.division');
@@ -215,32 +176,6 @@ exports.deleteTeacher = async (req, res, next) => {
     await Teacher.findByIdAndDelete(req.params.id);
 
     res.json({ success: true, message: 'Teacher deleted successfully' });
-  } catch (error) {
-    next(error);
-  }
-};
-
-// @desc    Toggle teacher status
-// @route   PUT /api/teachers/:id/toggle-status
-// @access  Admin
-exports.toggleStatus = async (req, res, next) => {
-  try {
-    const teacher = await Teacher.findById(req.params.id);
-
-    if (!teacher) {
-      return res.status(404).json({
-        success: false,
-        message: 'Teacher not found'
-      });
-    }
-
-    teacher.status = teacher.status === 'active' ? 'inactive' : 'active';
-    await teacher.save();
-
-    const populated = await Teacher.findById(teacher._id)
-      .populate('assignedClasses.standard assignedClasses.division');
-
-    res.json({ success: true, data: populated });
   } catch (error) {
     next(error);
   }

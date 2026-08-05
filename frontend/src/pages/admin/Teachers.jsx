@@ -66,7 +66,7 @@ const Teachers = () => {
       password: '',
       status: 'active',
       assignedClasses: [
-        { standard: '', division: '', boysCount: 10, girlsCount: 10 }
+        { standard: '', division: '', boysCount: 0, girlsCount: 0 }
       ]
     });
     setShowModal(true);
@@ -83,8 +83,8 @@ const Teachers = () => {
       assignedClasses: teacher.assignedClasses.map(ac => ({
         standard: ac.standard?._id || ac.standard,
         division: ac.division?._id || ac.division,
-        boysCount: ac.boysCount || 10,
-        girlsCount: ac.girlsCount || 10
+        boysCount: ac.boysCount !== undefined ? ac.boysCount : 0,
+        girlsCount: ac.girlsCount !== undefined ? ac.girlsCount : 0
       }))
     });
     setShowModal(true);
@@ -93,7 +93,14 @@ const Teachers = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      const payload = { ...form };
+      const cleanAssigned = (form.assignedClasses || []).filter(
+        ac => ac.standard && ac.division
+      );
+      const payload = {
+        ...form,
+        assignedClasses: cleanAssigned
+      };
+
       if (!payload.password && editingTeacher) {
         delete payload.password;
       }
@@ -137,7 +144,7 @@ const Teachers = () => {
       ...form,
       assignedClasses: [
         ...form.assignedClasses,
-        { standard: '', division: '', boysCount: 10, girlsCount: 10 }
+        { standard: '', division: '', boysCount: 0, girlsCount: 0 }
       ]
     });
   };
