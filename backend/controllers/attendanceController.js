@@ -378,10 +378,58 @@ exports.getClassWiseSummary = async (req, res, next) => {
       });
     }
 
+    // Calculate summary & pending statistics
+    const pendingClasses = [];
+    const summary = {
+      secondary: { enrolledBoys: 0, enrolledGirls: 0, enrolledTotal: 0, presentBoys: 0, presentGirls: 0, presentTotal: 0, absentBoys: 0, absentGirls: 0, absentTotal: 0 },
+      higherSecondary: { enrolledBoys: 0, enrolledGirls: 0, enrolledTotal: 0, presentBoys: 0, presentGirls: 0, presentTotal: 0, absentBoys: 0, absentGirls: 0, absentTotal: 0 },
+      totalSchool: { enrolledBoys: 0, enrolledGirls: 0, enrolledTotal: 0, presentBoys: 0, presentGirls: 0, presentTotal: 0, absentBoys: 0, absentGirls: 0, absentTotal: 0 }
+    };
+
+    result.forEach(item => {
+      const stdName = String(item.standard?.name || '').trim();
+      const divName = String(item.division?.name || '').trim();
+      const isCollege = /^(11|12)/.test(stdName);
+      const targetGroup = isCollege ? summary.higherSecondary : summary.secondary;
+
+      if (!item.isSubmitted) {
+        pendingClasses.push(`${stdName}-${divName}`);
+      }
+
+      targetGroup.enrolledBoys += item.totalBoys || 0;
+      targetGroup.enrolledGirls += item.totalGirls || 0;
+      targetGroup.enrolledTotal += item.totalStudents || 0;
+
+      summary.totalSchool.enrolledBoys += item.totalBoys || 0;
+      summary.totalSchool.enrolledGirls += item.totalGirls || 0;
+      summary.totalSchool.enrolledTotal += item.totalStudents || 0;
+
+      if (item.isSubmitted) {
+        targetGroup.presentBoys += item.boysPresent || 0;
+        targetGroup.presentGirls += item.girlsPresent || 0;
+        targetGroup.presentTotal += item.totalPresent || 0;
+
+        targetGroup.absentBoys += item.boysAbsent || 0;
+        targetGroup.absentGirls += item.girlsAbsent || 0;
+        targetGroup.absentTotal += item.totalAbsent || 0;
+
+        summary.totalSchool.presentBoys += item.boysPresent || 0;
+        summary.totalSchool.presentGirls += item.girlsPresent || 0;
+        summary.totalSchool.presentTotal += item.totalPresent || 0;
+
+        summary.totalSchool.absentBoys += item.boysAbsent || 0;
+        summary.totalSchool.absentGirls += item.girlsAbsent || 0;
+        summary.totalSchool.absentTotal += item.totalAbsent || 0;
+      }
+    });
+
     res.json({
       success: true,
       date: targetDate.toISOString().split('T')[0],
       count: result.length,
+      pendingCount: pendingClasses.length,
+      pendingClasses,
+      summary,
       data: result
     });
   } catch (error) {

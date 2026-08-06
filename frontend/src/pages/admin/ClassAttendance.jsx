@@ -32,8 +32,8 @@ const ClassAttendance = () => {
         api.get('/standards'),
         api.get('/divisions')
       ]);
-      setStandards(stdRes.data.data);
-      setDivisions(divRes.data.data);
+      setStandards(stdRes.data.data || []);
+      setDivisions(divRes.data.data || []);
     } catch (error) {
       console.error('Failed to load standards/divisions metadata');
     }
@@ -301,9 +301,9 @@ const ClassAttendance = () => {
                         </span>
                         <span className="text-indigo-600 dark:text-indigo-400 font-mono">{pct}%</span>
                       </div>
-                      <div className="w-full h-2.5 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden">
+                      <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-700 overflow-hidden">
                         <div
-                          className="h-full bg-gradient-to-r from-indigo-500 to-purple-600 rounded-full transition-all duration-500"
+                          className="h-full bg-gradient-to-r from-indigo-500 to-purple-600 rounded-full transition-all duration-300"
                           style={{ width: `${pct}%` }}
                         />
                       </div>

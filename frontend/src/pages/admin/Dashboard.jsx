@@ -18,6 +18,7 @@ const AdminDashboard = () => {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const { t, i18n } = useTranslation();
+  const isMarathi = i18n.language === 'mr';
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -291,31 +292,68 @@ const AdminDashboard = () => {
           </ResponsiveContainer>
         </motion.div>
 
-        {/* Teacher-wise */}
+        {/* Teacher-wise Attendance Progress List */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.5 }}
-          className="bg-white dark:bg-slate-800/50 rounded-2xl border border-slate-200/60 dark:border-slate-700/40 p-6 backdrop-blur-xl"
+          className="bg-white dark:bg-slate-800/50 rounded-2xl border border-slate-200/60 dark:border-slate-700/40 p-6 backdrop-blur-xl flex flex-col"
         >
-          <h3 className="text-base font-bold text-slate-900 dark:text-white mb-4 flex items-center gap-2">
-            <span>👨‍🏫</span> {t('dashboard.teacherWise', 'Teacher-wise Attendance %')}
-          </h3>
-          <ResponsiveContainer width="100%" height={260}>
-            <BarChart data={data?.teacherWiseData || []} layout="vertical">
-              <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-              <XAxis type="number" tick={{ fontSize: 12 }} stroke="#94a3b8" />
-              <YAxis dataKey="teacher" type="category" width={110} tick={{ fontSize: 11 }} stroke="#94a3b8" />
-              <Tooltip
-                contentStyle={{
-                  backgroundColor: 'rgba(255,255,255,0.95)',
-                  border: '1px solid #e2e8f0',
-                  borderRadius: '12px'
-                }}
-              />
-              <Bar dataKey="percentage" fill="#8b5cf6" radius={[0, 6, 6, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <span>👨‍🏫</span> {t('dashboard.teacherWise', 'Teacher-wise Attendance')}
+            </h3>
+            <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-purple-50 dark:bg-purple-950/60 text-purple-600 dark:text-purple-400">
+              {data?.teacherWiseData?.length || 0} {isMarathi ? 'शिक्षक' : 'Teachers'}
+            </span>
+          </div>
+
+          <div className="space-y-3 overflow-y-auto max-h-[260px] pr-1">
+            {(!data?.teacherWiseData || data.teacherWiseData.length === 0) ? (
+              <p className="text-xs font-medium text-slate-400 text-center py-10">
+                {isMarathi ? 'शिक्षक माहिती उपलब्ध नाही' : 'No teacher data available'}
+              </p>
+            ) : (
+              data.teacherWiseData.map((item, idx) => {
+                const pct = item.percentage || 0;
+                const badgeBg = pct >= 90 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300' :
+                                pct >= 75 ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300' :
+                                            'bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300';
+                const barGradient = pct >= 90 ? 'from-emerald-500 to-teal-500' :
+                                    pct >= 75 ? 'from-indigo-500 to-purple-600' :
+                                                'from-amber-500 to-orange-500';
+
+                return (
+                  <div
+                    key={idx}
+                    className="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-800 transition-all hover:bg-slate-100/70 dark:hover:bg-slate-800/60 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-7 h-7 rounded-lg bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 flex items-center justify-center font-bold text-xs shrink-0">
+                          {item.teacher ? item.teacher.charAt(0) : 'T'}
+                        </div>
+                        <span className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
+                          {item.teacher}
+                        </span>
+                      </div>
+                      <span className={`text-xs font-extrabold px-2.5 py-0.5 rounded-md ${badgeBg} shrink-0`}>
+                        {pct}%
+                      </span>
+                    </div>
+
+                    {/* Progress Bar */}
+                    <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full bg-gradient-to-r ${barGradient} transition-all duration-500`}
+                        style={{ width: `${Math.min(pct, 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
         </motion.div>
       </div>
     </div>
