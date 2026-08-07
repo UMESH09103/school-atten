@@ -5,7 +5,13 @@ const Standard = require('../models/Standard');
 // @access  Admin / Teacher
 exports.getStandards = async (req, res, next) => {
   try {
-    const standards = await Standard.find().sort({ name: 1 });
+    let standards = await Standard.find().lean();
+    standards.sort((a, b) => {
+      const numA = parseInt(String(a.name).match(/\d+/)?.[0] || '999', 10);
+      const numB = parseInt(String(b.name).match(/\d+/)?.[0] || '999', 10);
+      if (numA !== numB) return numA - numB;
+      return String(a.name).localeCompare(String(b.name), undefined, { numeric: true });
+    });
     res.json({ success: true, count: standards.length, data: standards });
   } catch (error) {
     next(error);

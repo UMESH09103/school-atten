@@ -5,7 +5,8 @@ const Division = require('../models/Division');
 // @access  Admin / Teacher
 exports.getDivisions = async (req, res, next) => {
   try {
-    const divisions = await Division.find().sort({ name: 1 });
+    let divisions = await Division.find().lean();
+    divisions.sort((a, b) => String(a.name).localeCompare(String(b.name), undefined, { numeric: true, sensitivity: 'base' }));
     res.json({ success: true, count: divisions.length, data: divisions });
   } catch (error) {
     next(error);

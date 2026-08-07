@@ -14,32 +14,45 @@ const generateToken = (id, role) => {
 // @access  Public
 exports.login = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const { email, mobile, loginId, password } = req.body;
+    const identifier = String(loginId || mobile || email || '').trim();
 
-    if (!email || !password) {
+    if (!identifier || !password) {
       return res.status(400).json({
         success: false,
-        message: 'Please provide email and password'
+        message: 'Please provide mobile number / email and password'
       });
     }
 
-    const cleanEmail = String(email).trim().toLowerCase();
+    const cleanIdentifier = identifier;
+    const cleanEmail = identifier.toLowerCase();
     const cleanPassword = String(password).trim();
 
-    // Check in admins first
-    let user = await Admin.findOne({ email: cleanEmail }).select('+password');
+    // Check in admins first (by email, mobile, or username)
+    let user = await Admin.findOne({
+      $or: [
+        { email: cleanEmail },
+        { mobile: cleanIdentifier },
+        { username: cleanIdentifier }
+      ]
+    }).select('+password');
     let role = 'admin';
 
-    // If not admin, check teachers
+    // If not admin, check teachers (by mobile OR email)
     if (!user) {
-      user = await Teacher.findOne({ email: cleanEmail }).select('+password');
+      user = await Teacher.findOne({
+        $or: [
+          { mobile: cleanIdentifier },
+          { email: cleanEmail }
+        ]
+      }).select('+password');
       role = 'teacher';
     }
 
     if (!user) {
       return res.status(401).json({
         success: false,
-        message: 'Invalid email or password'
+        message: 'Invalid mobile number / email or password'
       });
     }
 
@@ -56,7 +69,7 @@ exports.login = async (req, res, next) => {
     if (!isMatch) {
       return res.status(401).json({
         success: false,
-        message: 'Invalid email or password'
+        message: 'Invalid mobile number / email or password'
       });
     }
 
@@ -100,8 +113,56 @@ exports.getMe = async (req, res, next) => {
         id: user._id,
         name: req.user.role === 'admin' ? user.name : user.fullName,
         email: user.email,
+        mobile: user.mobile || '7588097136',
         role: req.user.role,
-        ...(req.user.role === 'teacher' && { assignedClasses: user.assignedClasses, mobile: user.mobile })
+        ...(req.user.role === 'teacher' && { assignedClasses: user.assignedClasses })
+      }
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    Update user profile (Name, Mobile, Email, Password)
+// @route   PUT /api/auth/profile
+// @access  Private
+exports.updateProfile = async (req, res, next) => {
+  try {
+    const { name, email, mobile, password } = req.body;
+
+    let user;
+    if (req.user.role === 'admin') {
+      user = await Admin.findById(req.user._id);
+    } else {
+      user = await Teacher.findById(req.user._id);
+    }
+
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User not found' });
+    }
+
+    if (name) {
+      if (req.user.role === 'admin') user.name = String(name).trim();
+      else user.fullName = String(name).trim();
+    }
+    if (email) user.email = String(email).trim().toLowerCase();
+    if (mobile) user.mobile = String(mobile).trim();
+
+    if (password && String(password).trim().length >= 6) {
+      user.password = String(password).trim();
+    }
+
+    await user.save();
+
+    res.json({
+      success: true,
+      message: 'Profile updated successfully',
+      user: {
+        id: user._id,
+        name: req.user.role === 'admin' ? user.name : user.fullName,
+        email: user.email,
+        mobile: user.mobile,
+        role: req.user.role
       }
     });
   } catch (error) {

@@ -27,11 +27,34 @@ const Teachers = () => {
     fetchStandardsAndDivisions();
   }, []);
 
+  const sortTeachersClassWise = (list) => {
+    if (!Array.isArray(list)) return [];
+    return [...list].sort((a, b) => {
+      const acA = a.assignedClasses && a.assignedClasses[0];
+      const acB = b.assignedClasses && b.assignedClasses[0];
+
+      const stdA = String(acA?.standard?.name || '').trim();
+      const divA = String(acA?.division?.name || '').trim();
+
+      const stdB = String(acB?.standard?.name || '').trim();
+      const divB = String(acB?.division?.name || '').trim();
+
+      const stdNumA = parseInt(stdA.match(/\d+/)?.[0] || '999', 10);
+      const stdNumB = parseInt(stdB.match(/\d+/)?.[0] || '999', 10);
+
+      if (stdNumA !== stdNumB) {
+        return stdNumA - stdNumB;
+      }
+      return divA.localeCompare(divB, undefined, { numeric: true, sensitivity: 'base' });
+    });
+  };
+
   const fetchTeachers = async (searchTerm = '') => {
     try {
       setLoading(true);
       const res = await api.get('/teachers', { params: { search: searchTerm } });
-      setTeachers(res.data.data);
+      const sorted = sortTeachersClassWise(res.data.data || []);
+      setTeachers(sorted);
     } catch (error) {
       toast.error(t('common.error', 'Failed to load teachers'));
     } finally {
@@ -96,8 +119,10 @@ const Teachers = () => {
       const cleanAssigned = (form.assignedClasses || []).filter(
         ac => ac.standard && ac.division
       );
+      const cleanEmail = form.email && form.email.trim() ? form.email.trim() : `${form.mobile.trim()}@school.com`;
       const payload = {
         ...form,
+        email: cleanEmail,
         assignedClasses: cleanAssigned
       };
 
@@ -275,24 +300,27 @@ const Teachers = () => {
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('teachers.email', 'Email')}</label>
-              <input
-                type="email"
-                value={form.email}
-                onChange={(e) => setForm({ ...form, email: e.target.value })}
-                required
-                placeholder={t('teachers.emailPlaceholder', 'e.g. rahul@school.com')}
-                className="w-full px-3 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">{t('teachers.mobile', 'Mobile')}</label>
+              <label className="block text-sm font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                {t('teachers.mobile', 'Mobile Number (Login ID / लॉगिन आयडी)')} <span className="text-rose-500">*</span>
+              </label>
               <input
                 type="text"
                 value={form.mobile}
                 onChange={(e) => setForm({ ...form, mobile: e.target.value })}
                 required
-                placeholder={t('teachers.mobilePlaceholder', 'e.g. 9876543210')}
+                placeholder="e.g. 9876543210"
+                className="w-full px-3 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 font-medium"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+                {t('teachers.email', 'Email')} <span className="text-slate-400 font-normal">(Optional / ऐच्छिक)</span>
+              </label>
+              <input
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm({ ...form, email: e.target.value })}
+                placeholder="e.g. rahul@school.com"
                 className="w-full px-3 py-2.5 rounded-xl text-sm bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30"
               />
             </div>

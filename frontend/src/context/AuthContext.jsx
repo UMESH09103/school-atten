@@ -36,8 +36,8 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const login = async (email, password) => {
-    const res = await api.post('/auth/login', { email, password });
+  const login = async (loginId, password) => {
+    const res = await api.post('/auth/login', { email: loginId, mobile: loginId, loginId, password });
     const { token: newToken, user: userData } = res.data;
     localStorage.setItem('token', newToken);
     setToken(newToken);

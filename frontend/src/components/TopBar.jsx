@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useTranslation } from 'react-i18next';
@@ -62,16 +63,20 @@ const TopBar = ({ title, onMenuClick }) => {
           <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full" />
         </button>
 
-        {/* User Avatar */}
-        <div className="flex items-center gap-2.5 pl-2 sm:pl-3 border-l border-slate-200 dark:border-slate-700">
-          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white text-sm font-bold shadow-sm">
+        {/* User Avatar & Profile Link */}
+        <Link
+          to={user?.role === 'admin' ? '/admin/profile' : '#'}
+          className="flex items-center gap-2.5 pl-2 sm:pl-3 border-l border-slate-200 dark:border-slate-700 hover:opacity-80 transition-all cursor-pointer group"
+          title={t('sidebar.profile', 'Admin Profile')}
+        >
+          <div className="w-8 h-8 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center text-white text-sm font-bold shadow-sm group-hover:scale-105 transition-transform">
             {user?.name?.charAt(0)?.toUpperCase()}
           </div>
           <div className="hidden md:block">
             <p className="text-sm font-medium text-slate-900 dark:text-white leading-tight">{user?.name}</p>
             <p className="text-xs text-slate-500 dark:text-slate-400 capitalize">{user?.role}</p>
           </div>
-        </div>
+        </Link>
       </div>
     </header>
   );

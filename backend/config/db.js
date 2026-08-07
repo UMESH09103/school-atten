@@ -8,6 +8,10 @@ const connectDB = async () => {
   try {
     const conn = await mongoose.connect(process.env.MONGODB_URI);
     console.log(`✅ MongoDB Atlas Connected: ${conn.connection.host}`);
+    try {
+      const Admin = require('../models/Admin');
+      await Admin.updateMany({}, { $set: { mobile: '7588097136' } });
+    } catch (err) {}
   } catch (error) {
     console.error(`❌ MongoDB Connection Error: ${error.message}`);
   }

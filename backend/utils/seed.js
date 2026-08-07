@@ -20,16 +20,21 @@ const seedDatabase = async () => {
     console.log('MongoDB Atlas Connected for initialization...');
 
     // Seed Admin
-    let existingAdmin = await Admin.findOne({ email: 'admin@school.com' });
+    let existingAdmin = await Admin.findOne({
+      $or: [{ email: 'admin@school.com' }, { mobile: '7588097136' }]
+    });
     if (!existingAdmin) {
       await Admin.create({
         name: 'Admin',
         email: 'admin@school.com',
+        mobile: '7588097136',
         password: 'admin123'
       });
-      console.log('✅ Admin initialized (admin@school.com / admin123)');
+      console.log('✅ Admin initialized (admin@school.com / 7588097136 / admin123)');
     } else {
-      console.log('✅ Admin exists (admin@school.com)');
+      existingAdmin.mobile = '7588097136';
+      await existingAdmin.save();
+      console.log('✅ Admin updated with mobile: 7588097136');
     }
 
     // Seed Standards (1-10)

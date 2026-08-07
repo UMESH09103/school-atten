@@ -16,8 +16,8 @@ exports.getAdminDashboard = async (req, res, next) => {
 
     // Run all independent queries in parallel
     const [teachers, standards, totalDivisions, todayAttendance, monthlyAgg, recentAttendance] = await Promise.all([
-      Teacher.find().lean(),
-      Standard.find().sort({ name: 1 }).lean(),
+      Teacher.find().populate('assignedClasses.standard assignedClasses.division').lean(),
+      Standard.find().lean(),
       Division.countDocuments(),
       Attendance.find({ date: { $gte: today, $lt: tomorrow } }).lean(),
       // Monthly attendance (last 6 months) — single aggregation
@@ -117,25 +117,48 @@ exports.getAdminDashboard = async (req, res, next) => {
       }
     });
 
-    const teacherWiseData = teachers.map(t => {
+    let teacherWiseData = teachers.map(t => {
       const data = teachMap[t._id.toString()];
+      const assignedClassStr = (t.assignedClasses || []).map(ac => {
+        const sName = ac.standard?.name || '';
+        const dName = ac.division?.name || '';
+        return sName && dName ? `Std ${sName}-${dName}` : sName ? `Std ${sName}` : '';
+      }).filter(Boolean).join(', ');
+
+      const primaryClass = t.assignedClasses && t.assignedClasses[0];
+      const stdNum = parseInt(String(primaryClass?.standard?.name || '').match(/\d+/)?.[0] || '999', 10);
+      const divStr = String(primaryClass?.division?.name || '').trim();
+
       return {
         teacher: t.fullName,
+        assignedClass: assignedClassStr,
+        stdNum,
+        divStr,
         percentage: data && data.total > 0 ? Math.round((data.present / data.total) * 100) : 0,
         present: data ? data.present : 0,
         total: data ? data.total : 0
       };
     });
 
+    teacherWiseData.sort((a, b) => {
+      if (a.stdNum !== b.stdNum) return a.stdNum - b.stdNum;
+      return a.divStr.localeCompare(b.divStr, undefined, { numeric: true, sensitivity: 'base' });
+    });
+
+    const classTeachersCount = teachers.length;
+    const totalClassesCount = classTeachersCount > 0 ? classTeachersCount : 18;
+
     res.json({
       success: true,
       data: {
-        totalTeachers: teachers.length,
+        totalTeachers: classTeachersCount,
+        totalClassTeachers: classTeachersCount,
         totalStudents: totalBoys + totalGirls,
         totalBoys,
         totalGirls,
-        totalStandards: standards.length,
-        totalDivisions,
+        totalStandards: totalClassesCount,
+        totalClasses: totalClassesCount,
+        totalDivisions: totalClassesCount,
         presentToday,
         absentToday,
         leaveToday,

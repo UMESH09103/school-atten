@@ -6,13 +6,13 @@ import { useTheme } from '../../context/ThemeContext';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import {
-  HiOutlineEnvelope, HiOutlineLockClosed, HiOutlineEye,
+  HiOutlineEnvelope, HiOutlinePhone, HiOutlineLockClosed, HiOutlineEye,
   HiOutlineEyeSlash, HiOutlineSun, HiOutlineMoon
 } from 'react-icons/hi2';
 import LanguageSwitcher from '../../components/LanguageSwitcher';
 
 const Login = () => {
-  const [email, setEmail] = useState('');
+  const [loginId, setLoginId] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -24,24 +24,22 @@ const Login = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!email || !password) {
+    if (!loginId || !password) {
       toast.error(t('login.fillAllFields', 'Please fill in all fields'));
       return;
     }
 
     setLoading(true);
     try {
-      const user = await login(email, password);
+      const user = await login(loginId, password);
       toast.success(t('login.welcomeBack', { name: user.name, defaultValue: `Welcome back, ${user.name}!` }));
       navigate(user.role === 'admin' ? '/admin/dashboard' : '/teacher/dashboard');
     } catch (error) {
-      toast.error(error.response?.data?.message || t('login.loginFailed', 'Login failed. Please check your email and password.'));
+      toast.error(error.response?.data?.message || t('login.loginFailed', 'Login failed. Please check your credentials.'));
     } finally {
       setLoading(false);
     }
   };
-
-
 
   const isMarathi = i18n.language === 'mr';
 
@@ -106,17 +104,16 @@ const Login = () => {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
-                {t('login.emailLabel', 'Email Address')}
+                {isMarathi ? 'मोबाईल नंबर / लॉगिन आयडी' : t('login.emailLabel', 'Mobile Number / Email')}
               </label>
               <div className="relative">
-                <HiOutlineEnvelope className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-indigo-500/70" />
+                <HiOutlinePhone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-indigo-500/70" />
                 <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder={t('login.emailPlaceholder', 'Enter your email address')}
+                  type="text"
+                  value={loginId}
+                  onChange={(e) => setLoginId(e.target.value)}
+                  placeholder={isMarathi ? 'मोबाईल नंबर किंवा ईमेल प्रविष्ट करा' : t('login.emailPlaceholder', 'Enter Mobile Number or Email')}
                   required
-                  autoComplete="email"
                   className="w-full pl-11 pr-4 py-3 rounded-xl text-sm font-medium
                     bg-slate-50 dark:bg-slate-800/60
                     border border-slate-200 dark:border-slate-700

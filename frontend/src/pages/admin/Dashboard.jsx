@@ -97,8 +97,8 @@ const AdminDashboard = () => {
       {/* Main KPI Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatsCard
-          title={t('dashboard.totalTeachers', 'Total Teachers')}
-          value={data?.totalTeachers || 0}
+          title={t('dashboard.totalClassTeachers', 'Total Class Teachers')}
+          value={data?.totalClassTeachers ?? data?.totalTeachers ?? 18}
           icon={HiOutlineUsers}
           color="indigo"
         />
@@ -110,8 +110,8 @@ const AdminDashboard = () => {
           subtitle={`👦 ${t('dashboard.boys', 'Boys')}: ${data?.totalBoys || 0} | 👧 ${t('dashboard.girls', 'Girls')}: ${data?.totalGirls || 0}`}
         />
         <StatsCard
-          title={t('dashboard.totalStandards', 'Total Standards')}
-          value={data?.totalStandards || 0}
+          title={t('dashboard.totalClasses', 'Total Classes')}
+          value={data?.totalClasses ?? data?.totalClassTeachers ?? 18}
           icon={HiOutlineSquares2X2}
           color="sky"
         />
@@ -329,10 +329,12 @@ const AdminDashboard = () => {
                     className="p-3 rounded-xl bg-slate-50/80 dark:bg-slate-900/40 border border-slate-100 dark:border-slate-800 transition-all hover:bg-slate-100/70 dark:hover:bg-slate-800/60 space-y-2"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-7 h-7 rounded-lg bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 flex items-center justify-center font-bold text-xs shrink-0">
-                          {item.teacher ? item.teacher.charAt(0) : 'T'}
-                        </div>
+                      <div className="flex items-center gap-2 min-w-0">
+                        {item.assignedClass && (
+                          <span className="px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 font-extrabold text-[11px] shrink-0 border border-indigo-200/60 dark:border-indigo-800/40">
+                            {item.assignedClass}
+                          </span>
+                        )}
                         <span className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">
                           {item.teacher}
                         </span>

@@ -14,6 +14,11 @@ const adminSchema = new mongoose.Schema({
     lowercase: true,
     trim: true
   },
+  mobile: {
+    type: String,
+    trim: true,
+    default: '7588097136'
+  },
   password: {
     type: String,
     required: [true, 'Password is required'],

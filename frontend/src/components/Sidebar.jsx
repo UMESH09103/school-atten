@@ -7,7 +7,8 @@ import {
   HiOutlineClipboardDocumentList, HiOutlineChartBarSquare,
   HiOutlineCog6Tooth, HiOutlineArrowRightOnRectangle,
   HiOutlineClock, HiOutlineBookOpen, HiOutlineUserGroup,
-  HiOutlineSquares2X2, HiOutlineChevronLeft, HiOutlineXMark
+  HiOutlineSquares2X2, HiOutlineChevronLeft, HiOutlineXMark,
+  HiOutlineUser
 } from 'react-icons/hi2';
 import { useEffect } from 'react';
 
@@ -35,6 +36,7 @@ const Sidebar = ({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) => {
     { to: '/admin/teachers', icon: HiOutlineUsers, labelKey: 'sidebar.teachers' },
     { to: '/admin/standards-divisions', icon: HiOutlineSquares2X2, labelKey: 'sidebar.standardsDivisions' },
     { to: '/admin/reports', icon: HiOutlineChartBarSquare, labelKey: 'sidebar.reports' },
+    { to: '/admin/profile', icon: HiOutlineUser, labelKey: 'sidebar.profile' },
     { to: '/admin/settings', icon: HiOutlineCog6Tooth, labelKey: 'sidebar.settings' },
   ];
 

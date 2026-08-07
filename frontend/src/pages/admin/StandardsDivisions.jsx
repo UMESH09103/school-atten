@@ -23,8 +23,22 @@ const StandardsDivisions = () => {
     try {
       setLoading(true);
       const [stdRes, divRes] = await Promise.all([api.get('/standards'), api.get('/divisions')]);
-      setStandards(stdRes.data.data);
-      setDivisions(divRes.data.data);
+      const rawStds = stdRes.data.data || [];
+      const rawDivs = divRes.data.data || [];
+
+      const sortedStds = [...rawStds].sort((a, b) => {
+        const numA = parseInt(String(a.name).match(/\d+/)?.[0] || '999', 10);
+        const numB = parseInt(String(b.name).match(/\d+/)?.[0] || '999', 10);
+        if (numA !== numB) return numA - numB;
+        return String(a.name).localeCompare(String(b.name), undefined, { numeric: true });
+      });
+
+      const sortedDivs = [...rawDivs].sort((a, b) =>
+        String(a.name).localeCompare(String(b.name), undefined, { numeric: true, sensitivity: 'base' })
+      );
+
+      setStandards(sortedStds);
+      setDivisions(sortedDivs);
     } catch (error) {
       toast.error(t('common.error', 'Failed to load data'));
     } finally {

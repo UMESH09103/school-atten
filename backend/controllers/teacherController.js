@@ -80,6 +80,9 @@ exports.createTeacher = async (req, res, next) => {
     if (teacherData.assignedClasses) {
       teacherData.assignedClasses = normalizeAssignedClasses(teacherData.assignedClasses);
     }
+    if (!teacherData.email && teacherData.mobile) {
+      teacherData.email = `${teacherData.mobile.trim()}@school.com`;
+    }
 
     const teacher = await Teacher.create(teacherData);
 

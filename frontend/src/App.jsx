@@ -16,6 +16,7 @@ import Teachers from './pages/admin/Teachers';
 import StandardsDivisions from './pages/admin/StandardsDivisions';
 import Reports from './pages/admin/Reports';
 import Settings from './pages/admin/Settings';
+import AdminProfile from './pages/admin/Profile';
 
 // Teacher Pages
 import TeacherDashboard from './pages/teacher/Dashboard';
@@ -70,6 +71,7 @@ function App() {
               <Route path="standards-divisions" element={<StandardsDivisions />} />
               <Route path="reports" element={<Reports />} />
               <Route path="settings" element={<Settings />} />
+              <Route path="profile" element={<AdminProfile />} />
               <Route index element={<Navigate to="dashboard" replace />} />
             </Route>
 
