@@ -8,7 +8,7 @@ import {
   HiOutlineCog6Tooth, HiOutlineArrowRightOnRectangle,
   HiOutlineClock, HiOutlineBookOpen, HiOutlineUserGroup,
   HiOutlineSquares2X2, HiOutlineChevronLeft, HiOutlineXMark,
-  HiOutlineUser
+  HiOutlineUser, HiOutlineTableCells
 } from 'react-icons/hi2';
 import { useEffect } from 'react';
 
@@ -36,6 +36,7 @@ const Sidebar = ({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) => {
     { to: '/admin/teachers', icon: HiOutlineUsers, labelKey: 'sidebar.teachers' },
     { to: '/admin/standards-divisions', icon: HiOutlineSquares2X2, labelKey: 'sidebar.standardsDivisions' },
     { to: '/admin/reports', icon: HiOutlineChartBarSquare, labelKey: 'sidebar.reports' },
+    { to: '/admin/category-report', icon: HiOutlineTableCells, labelKey: 'sidebar.categoryReport' },
     { to: '/admin/profile', icon: HiOutlineUser, labelKey: 'sidebar.profile' },
     { to: '/admin/settings', icon: HiOutlineCog6Tooth, labelKey: 'sidebar.settings' },
   ];
@@ -43,6 +44,7 @@ const Sidebar = ({ collapsed, setCollapsed, mobileOpen, setMobileOpen }) => {
   const teacherLinks = [
     { to: '/teacher/dashboard', icon: HiOutlineHome, labelKey: 'sidebar.dashboard' },
     { to: '/teacher/mark-attendance', icon: HiOutlineClipboardDocumentList, labelKey: 'sidebar.markAttendance' },
+    { to: '/teacher/category-strength', icon: HiOutlineTableCells, labelKey: 'sidebar.categoryStrength' },
     { to: '/teacher/attendance-history', icon: HiOutlineClock, labelKey: 'sidebar.attendanceHistory' },
   ];
 

@@ -104,7 +104,7 @@ const Login = () => {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5 uppercase tracking-wider">
-                {isMarathi ? 'मोबाईल नंबर / लॉगिन आयडी' : t('login.emailLabel', 'Mobile Number / Email')}
+                {t('login.emailLabel', 'Mobile Number / Email Address')}
               </label>
               <div className="relative">
                 <HiOutlinePhone className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-indigo-500/70" />
@@ -112,7 +112,7 @@ const Login = () => {
                   type="text"
                   value={loginId}
                   onChange={(e) => setLoginId(e.target.value)}
-                  placeholder={isMarathi ? 'मोबाईल नंबर किंवा ईमेल प्रविष्ट करा' : t('login.emailPlaceholder', 'Enter Mobile Number or Email')}
+                  placeholder={t('login.emailPlaceholder', 'Enter mobile number or email address')}
                   required
                   className="w-full pl-11 pr-4 py-3 rounded-xl text-sm font-medium
                     bg-slate-50 dark:bg-slate-800/60

@@ -28,11 +28,16 @@ exports.login = async (req, res, next) => {
     const cleanEmail = identifier.toLowerCase();
     const cleanPassword = String(password).trim();
 
+    // Extract last 10 digits for mobile search (e.g., 7588097136)
+    const digitsOnly = identifier.replace(/\D/g, '');
+    const mobile10Digits = digitsOnly.length >= 10 ? digitsOnly.slice(-10) : digitsOnly;
+
     // Check in admins first (by email, mobile, or username)
     let user = await Admin.findOne({
       $or: [
         { email: cleanEmail },
         { mobile: cleanIdentifier },
+        { mobile: mobile10Digits },
         { username: cleanIdentifier }
       ]
     }).select('+password');
@@ -43,6 +48,7 @@ exports.login = async (req, res, next) => {
       user = await Teacher.findOne({
         $or: [
           { mobile: cleanIdentifier },
+          { mobile: mobile10Digits },
           { email: cleanEmail }
         ]
       }).select('+password');

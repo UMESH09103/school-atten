@@ -17,11 +17,13 @@ import StandardsDivisions from './pages/admin/StandardsDivisions';
 import Reports from './pages/admin/Reports';
 import Settings from './pages/admin/Settings';
 import AdminProfile from './pages/admin/Profile';
+import AdminCategoryReport from './pages/admin/CategoryReport';
 
 // Teacher Pages
 import TeacherDashboard from './pages/teacher/Dashboard';
 import MarkAttendance from './pages/teacher/MarkAttendance';
 import AttendanceHistory from './pages/teacher/AttendanceHistory';
+import TeacherCategoryStrength from './pages/teacher/CategoryStrength';
 
 // Root redirect based on role
 const RootRedirect = () => {
@@ -70,6 +72,7 @@ function App() {
               <Route path="teachers" element={<Teachers />} />
               <Route path="standards-divisions" element={<StandardsDivisions />} />
               <Route path="reports" element={<Reports />} />
+              <Route path="category-report" element={<AdminCategoryReport />} />
               <Route path="settings" element={<Settings />} />
               <Route path="profile" element={<AdminProfile />} />
               <Route index element={<Navigate to="dashboard" replace />} />
@@ -87,6 +90,7 @@ function App() {
               <Route path="dashboard" element={<TeacherDashboard />} />
               <Route path="mark-attendance" element={<MarkAttendance />} />
               <Route path="attendance-history" element={<AttendanceHistory />} />
+              <Route path="category-strength" element={<TeacherCategoryStrength />} />
               <Route index element={<Navigate to="dashboard" replace />} />
             </Route>
 
